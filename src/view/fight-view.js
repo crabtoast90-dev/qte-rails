@@ -7,7 +7,7 @@ import { createFight, nextTurn, takeTurn, frontFoe, fightDigest } from '../fight
 // and the check can compare the on-screen length with the sim's estimate.
 // A press shows its hit the moment it is judged, from the sim run ahead on a copy of the
 // battle with the presses so far (preview); the real battle takes the presses at the end.
-export function createFightView({ data, seed, fight = 1, figures, scene, stage, presses, feel, later, now, anchor, touch, $, onRestart }) {
+export function createFightView({ data, seed, fight = 1, figures, scene, stage, presses, feel, later, now, latency, anchor, touch, $, onRestart }) {
   const b = createFight(data, { fight, seed });
   const T = data.timing;
   const F = data.feel;
@@ -111,6 +111,9 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
   // ---- floating words and numbers (HTML, pinned to a point in the world) ----
   // dx, dy: pixel offset from the point, so words around one target never stack.
   function pop(text, kind, pos, dx = 0, dy = 0) {
+    if (kind.startsWith('verdict')) { // a new verdict replaces the last one, so fast presses never stack words
+      for (let i = floats.length - 1; i >= 0; i--) if (floats[i].el.className.includes('verdict')) { floats[i].el.remove(); floats.splice(i, 1); }
+    }
     const el = document.createElement('div');
     el.className = `float ${kind}`;
     el.textContent = text;
@@ -144,7 +147,7 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
     feel.sound('cutIn');
     if (next.who === 'ren') {
       const p = fig(next.target).group.position.clone();
-      moveTo('ren', new THREE.Vector3(p.x - 0.85, 0, p.z - 0.3), F.dashMs);
+      moveTo('ren', new THREE.Vector3(p.x - 1.05, 0, p.z - 0.3), F.dashMs);
       fig('ren').play('dash');
     }
     if (next.attack === 'pinBolt') fig('vesper').play('aim');
@@ -177,7 +180,7 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
     if (c.who === 'ren') {
       if (c.attack === 'dashFlurry') {
         const p = fig(ev.target).group.position;
-        moveTo('ren', new THREE.Vector3(p.x - 0.8, 0, p.z + (k % 2 ? -0.55 : 0.05)), 60);
+        moveTo('ren', new THREE.Vector3(p.x - 1.0, 0, p.z + (k % 2 ? -0.55 : 0.05)), 60);
       }
       fig('ren').play(REN_MOVES[c.attack][k]);
       slash(ev.target, k, perfect, color);
@@ -206,7 +209,7 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
     if (!nextTarget) return presses.finish();
     if (nextTarget.id !== c.target) {
       c.target = nextTarget.id;
-      if (c.who === 'ren') { const p = fig(c.target).group.position; moveTo('ren', new THREE.Vector3(p.x - 0.85, 0, p.z - 0.3), F.dashMs); }
+      if (c.who === 'ren') { const p = fig(c.target).group.position; moveTo('ren', new THREE.Vector3(p.x - 1.05, 0, p.z - 0.3), F.dashMs); }
     }
   }
 
@@ -295,12 +298,12 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
         f.el.style.transform = `translate(${p.x + f.dx}px, ${p.y + f.dy - u * 30}px) translate(-50%, -50%) scale(${u < 0.12 ? 1.5 - u * 4 : 1})`;
         f.el.style.opacity = String(u > 0.7 ? (1 - u) / 0.3 : 1);
       }
-      for (const id of foeIds) {
+      foeIds.forEach((id, i) => {
         const el = $(`fb-${id}`);
-        if (el.hidden) continue;
+        if (el.hidden) return;
         const p = anchor(chest(id, -0.04)); // under the feet, clear of the words above the ring
-        el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, 0)`;
-      }
+        el.style.transform = `translate(${p.x}px, ${p.y + (i % 2) * 26}px) translate(-50%, 0)`; // every other bar a row lower
+      });
     },
     state: () => ({
       phase, result, fight, seed,
@@ -314,6 +317,7 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
       simMs: b.timeMs,
       floats: floats.map((f) => f.el.textContent),
       feel: feel.counts(),
+      latency: Math.round(latency()),
     }),
     dispose() {
       presses.clear();

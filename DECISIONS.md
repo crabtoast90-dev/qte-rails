@@ -43,7 +43,7 @@ The problem: a press is judged in milliseconds, but a phone adds delay between t
 - 2026-11-27 *(my call)*: Turn order by speed (an action gauge, as in the starter): heroes are faster than skeletons, so they act about 1.3x as often.
 - 2026-11-27 *(my call)*: A hero downed in a won fight comes back with the between-fight 25% heal. A wipe restarts the last checkpoint fight reached (10, 20 or 30; fight 1 before that) with both heroes at full health.
 - 2026-11-27 *(my call)*: Roll Shot's first press (the roll) also fires a small bolt, so every press lands a hit you can see.
-- 2026-11-27 *(my call)*: Final Gust's crit doubles its last hit, only when all five presses are perfect.
+- 2026-11-27 *(my call)*: Final Gust's crit multiplies its last hit by 1.5, only when all five presses are perfect.
 - 2026-11-27 *(my call)*: Sloppy bot = 20% perfect, 50% good, 30% miss (the brief fixes only the 30% miss).
 - 2026-11-27 *(my call)*: Models: Ren = KayKit Rogue_Hooded with a one-handed sword; Vesper = KayKit Ranger with a one-handed crossbow; skeletons = KayKit Skeleton Warrior, Minion, Rogue, Mage; the bigger checkpoint skeleton is a Warrior scaled up with an axe.
 - 2026-11-27 *(my call)*: The gauntlet rules already live in the sim (so BALANCE.md can test every target tonight); the gauntlet screens come in Lane B.

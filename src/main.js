@@ -62,7 +62,9 @@ function frameMs() {
   const s = [...frames].sort((a, b) => a - b);
   return s[Math.floor(s.length / 2)];
 }
-const latency = () => (TEST ? 0 : frameMs() * GAME.feel.latencyFrames);
+// ?latency=N forces the correction (the check uses it to test the correction on the test clock).
+const FORCED_LATENCY = params.has('latency') ? Number(params.get('latency')) : null;
+const latency = () => FORCED_LATENCY ?? (TEST ? 0 : frameMs() * GAME.feel.latencyFrames);
 
 // A figure id (its chest) or a world point -> CSS pixels.
 function anchor(what) {
@@ -93,7 +95,7 @@ function enter(mode) {
   $('back').hidden = false;
   stage = createStage(scene, mode);
   for (const id of Object.keys(stage.spots)) stage.spots[id] = { ...stage.spots[id] };
-  view = createFightView({ data: GAME, seed, fight: fightNo, figures, scene, stage, presses, feel, later, now, anchor, touch, $, onRestart: () => enter(mode) });
+  view = createFightView({ data: GAME, seed, fight: fightNo, figures, scene, stage, presses, feel, later, now, latency, anchor, touch, $, onRestart: () => enter(mode) });
   resize();
 }
 
@@ -121,15 +123,17 @@ function pressInput(t) {
 }
 addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
+  if (!e.isPrimary || e.button !== 0) return; // one finger, left button: a second finger is not a press
   e.preventDefault();
   pressInput(stamp(e));
 }, { passive: false });
 addEventListener('keydown', (e) => {
-  if (!GAME.feel.keys.includes(e.code)) return;
-  e.preventDefault(); // Space must never click a focused button
+  if (!GAME.feel.keys.includes(e.code) || screen !== 'fight') return;
+  e.preventDefault(); // in a fight, Space must never click a focused button
   if (!e.repeat) pressInput(stamp(e));
 });
-addEventListener('keyup', (e) => { if (GAME.feel.keys.includes(e.code)) e.preventDefault(); });
+addEventListener('keyup', (e) => { if (GAME.feel.keys.includes(e.code) && screen === 'fight') e.preventDefault(); });
+addEventListener('touchend', () => feel.unlock()); // iPhone unlocks audio on touchend, not pointerdown
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
@@ -153,7 +157,7 @@ function render() {
 let queued = []; // test hook: presses waiting for the clock to reach their time
 function step(dt) {
   clock.tick(dt);
-  for (const t of queued.filter((x) => x <= now())) presses.press(t);
+  for (const t of queued.filter((x) => x <= now()).sort((a, b) => a - b)) presses.press(t);
   queued = queued.filter((x) => x > now());
   runTimers();
   presses.update();
@@ -198,7 +202,7 @@ if (TEST) render();
 else {
   let last = performance.now();
   renderer.setAnimationLoop((t) => {
-    frames.push(t - last);
+    if (t > last) frames.push(t - last);
     if (frames.length > 60) frames.shift();
     step(Math.min(0.1, (t - last) / 1000));
     last = t;

@@ -26,9 +26,9 @@ const LOSE_TUNE = 'skeletons.minion.atk:300,skeletons.warrior.atk:300'; // stron
 // The presses the check aims for, in order through the fight (repeats). Offsets in ms from
 // the perfect moment; null = never press (a late miss). The clock lands up to 17 ms after.
 const AIM = [
-  { want: 'perfect', ms: 0 }, { want: 'good', ms: 100 }, { want: 'perfect', ms: 0 }, { want: 'perfect', ms: -30 },
+  { want: 'perfect', ms: 0 }, { want: 'good', ms: 100 }, { want: 'perfect', ms: -50 }, { want: 'perfect', ms: -30 },
   { want: 'perfect', ms: 0 }, { want: 'good', ms: -120 }, { want: 'perfect', ms: 20 }, { want: 'miss', ms: -260 },
-  { want: 'perfect', ms: 0 }, { want: 'perfect', ms: 0 }, { want: 'good', ms: 90 }, { want: 'perfect', ms: 0 },
+  { want: 'perfect', ms: -60 }, { want: 'perfect', ms: 30 }, { want: 'good', ms: 90 }, { want: 'perfect', ms: -20 },
   { want: 'miss', ms: null }, { want: 'perfect', ms: 0 },
 ];
 const DURATION_TOLERANCE = 0.04; // on-screen fight length vs the sim's estimate
@@ -119,7 +119,9 @@ async function playFight(page, name, { press, aim, data, want, shots }) {
   let s = await state(page);
   const taken = new Set();
   const snap = async (key, step) => { if (shots && !taken.has(key)) { taken.add(key); await shot(page, name, step); } };
-  let i = 0; // presses aimed so far
+  let i = 0; // aims used so far
+  let extra = 0; // perfect presses slipped in while an early aim waited
+  const latency = s.view.latency ?? 0;
   const graded = []; // { want, got }
   let guard = 0;
   while (!s.view.result && guard++ < 3000) {
@@ -128,14 +130,16 @@ async function playFight(page, name, { press, aim, data, want, shots }) {
     if (v.phase === 'enemy') await snap('enemy', '7-skeleton-turn');
     if (v.presses.active) {
       let a = aim ? aim[i % aim.length] : { want: 'miss', ms: null };
-      // An early aim can fall before now on fast beats (the previous press was just made): aim perfect instead.
-      if (a.ms !== null && v.presses.perfectAt + a.ms <= s.now) a = { want: 'perfect', ms: 0 };
+      // An early aim can fall before now on fast beats (the previous press was just made):
+      // press this one perfect and keep the early aim for the next press.
+      const deferred = a.ms !== null && v.presses.perfectAt + a.ms + latency <= s.now;
+      if (deferred) a = { want: 'perfect', ms: -40 };
       const k = v.presses.log.length;
       if (!taken.has('ring')) { await advance(page, v.presses.perfectAt - s.now - 320); await snap('ring', '3-ring-closing'); s = await state(page); }
       if (a.ms === null) {
-        await advance(page, v.presses.perfectAt + data.grades.goodMs + 20 - s.now);
+        await advance(page, v.presses.perfectAt + data.grades.goodMs + data.timing.timeoutGraceMs + latency + 20 - s.now);
       } else {
-        const at = v.presses.perfectAt + a.ms;
+        const at = v.presses.perfectAt + a.ms + latency; // the page subtracts latency from the press
         if (at > s.now) await advance(page, at - s.now);
         await press();
         await advance(page, 1);
@@ -148,7 +152,8 @@ async function playFight(page, name, { press, aim, data, want, shots }) {
       if (got.grade === 'perfect') await snap('perfect', '4-perfect-hit');
       if (got.grade === 'good') { await advance(page, 30); await snap('good', '5-good-hit'); }
       if (got.grade === 'miss') { await advance(page, 60); await snap('miss', '6-miss'); }
-      i++;
+      if (!deferred) i++;
+      else extra++;
     } else {
       await advance(page, 150);
     }
@@ -156,6 +161,8 @@ async function playFight(page, name, { press, aim, data, want, shots }) {
   }
   if (!s.view.result) return failures.push(`[${name}] fight did not finish on screen`);
   const off = graded.filter((g) => g.want !== g.got);
+  if (aim) for (const kind of ['perfect', 'good', 'miss']) if (!graded.some((g) => g.got === kind)) failures.push(`[${name}] no ${kind} press happened`);
+  if (aim && !s.view.presses.log.some((p) => p.grade === 'miss' && p.ms !== null && p.ms < 0)) failures.push(`[${name}] the early-miss path never ran`);
   if (off.length) failures.push(`[${name}] ${off.length} presses graded differently from the aim: ${off.slice(0, 4).map((g) => `${g.want}->${g.got}`).join(', ')}`);
   await advance(page, 300);
   if (shots) await shot(page, name, '8-result');
@@ -164,7 +171,7 @@ async function playFight(page, name, { press, aim, data, want, shots }) {
   const node = replay(data, SEED, s.view.inputs);
   const nd = fightDigest(node.events);
   if (node.result !== s.view.result || nd !== s.view.digest) failures.push(`[${name}] fight differs from Node (browser ${s.view.result} ${s.view.digest}, Node ${node.result} ${nd})`);
-  else summaries.push(`[${name}] fight played to the end with ${graded.length} presses (real input: ${aim ? "yes" : "none, all late"}) (${graded.filter((g) => g.got === 'perfect').length} perfect, ${graded.filter((g) => g.got === 'good').length} good, ${graded.filter((g) => g.got === 'miss').length} miss, all graded as aimed): ${s.view.result}, matches Node (${nd})`);
+  else summaries.push(`[${name}] fight played to the end with ${graded.length} presses (real input: ${aim ? "yes" : "none, all late"}) (${graded.filter((g) => g.got === 'perfect').length} perfect, ${graded.filter((g) => g.got === 'good').length} good, ${graded.filter((g) => g.got === "miss").length} miss, all graded as aimed${extra ? `, ${extra} early aims moved to the next press` : ""}; press correction ${latency} ms): ${s.view.result}, matches Node (${nd})`);
   const drift = Math.abs(s.view.screenMs - s.view.simMs) / s.view.simMs;
   if (drift > DURATION_TOLERANCE) failures.push(`[${name}] on-screen fight took ${s.view.screenMs} ms, the sim says ${s.view.simMs} ms (${Math.round(drift * 100)}% off)`);
   else summaries.push(`[${name}] on-screen length ${(s.view.screenMs / 1000).toFixed(1)} s vs sim ${(s.view.simMs / 1000).toFixed(1)} s (${(drift * 100).toFixed(1)}% off)`);
@@ -220,6 +227,7 @@ async function debugOverlay(page, name) {
 const DEVICES = {
   laptop: {
     opts: { viewport: { width: 1280, height: 720 } },
+    extra: '&latency=17', // test the press correction: presses aimed 17 ms later must grade the same
     input: (page) => ({ click: (sel) => page.click(sel), press: () => page.keyboard.press('Space'), touch: false }),
   },
   phone: {
@@ -228,7 +236,7 @@ const DEVICES = {
   },
 };
 for (const [name, d] of Object.entries(DEVICES)) {
-  await run(name, d.opts, (page) => walk(page, name, d.input(page)));
+  await run(name, d.opts, (page) => walk(page, name, d.input(page)), d.extra ?? '');
   await run(`${name}-defeat`, d.opts, (page) => tunedLoss(page, `${name}-defeat`), `&mode=fight&tune=${LOSE_TUNE}`);
 }
 await run('laptop-debug', DEVICES.laptop.opts, (page) => debugOverlay(page, 'laptop-debug'), '&debug');

@@ -24,8 +24,8 @@ const SPOTS = {
   ren: { position: new THREE.Vector3(-1.15, 0, 0.5), facing: Math.PI / 2 },
   vesper: { position: new THREE.Vector3(-2.65, 0, -0.35), facing: Math.PI / 2 },
   foe1: { position: new THREE.Vector3(1.2, 0, 0.55), facing: -Math.PI / 2 },
-  foe2: { position: new THREE.Vector3(2.05, 0, -0.55), facing: -Math.PI / 2 },
-  foe3: { position: new THREE.Vector3(2.9, 0, 0.45), facing: -Math.PI / 2 },
+  foe2: { position: new THREE.Vector3(2.35, 0, -0.4), facing: -Math.PI / 2 },
+  foe3: { position: new THREE.Vector3(3.2, 0, 0.45), facing: -Math.PI / 2 },
 };
 
 function fightStage() {
@@ -69,7 +69,7 @@ function fightStage() {
     // Side-on, a little above eye level.
     camera: { position: new THREE.Vector3(0.35, 2.4, 7.3), target: new THREE.Vector3(0.35, 1.0, 0), fov: 38 },
     // The line-up that must fit on screen (x from Vesper's back to the last skeleton).
-    fit: { halfWidth: 3.75, halfHeight: 1.6 },
+    fit: { halfWidth: 3.95, halfHeight: 1.6 },
   };
 }
 

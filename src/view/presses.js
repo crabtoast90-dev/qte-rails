@@ -51,16 +51,19 @@ export function createPresses({ data, root, now, latency, anchor }) {
     if (!s) return false;
     const shown = t - latency();
     if (shown < s.perfectAt[s.k] - feel.ringLeadMs) return false;
-    settle(Math.round(shown - s.perfectAt[s.k]));
+    const ms = Math.round(shown - s.perfectAt[s.k]);
+    settle(ms > data.grades.goodMs ? null : ms); // past the window = the late miss the timeout would give
     return true;
   }
 
   function update() {
     const s = seq;
     if (!s) return;
-    const shownNow = now() - latency();
-    if (shownNow > s.perfectAt[s.k] + data.grades.goodMs) { settle(null); if (!seq) return; }
-    draw(shownNow);
+    // Judge against what the player saw (now - latency); a short grace lets a press event
+    // that is already on its way land before the timeout calls it a miss.
+    if (now() - latency() > s.perfectAt[s.k] + data.grades.goodMs + data.timing.timeoutGraceMs) { settle(null); if (!seq) return; }
+    // Draw for now: the screen adds its own lag, which the press correction already covers.
+    draw(now());
   }
 
   function place(e, p, size) {

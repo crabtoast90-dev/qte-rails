@@ -1,6 +1,6 @@
 # Balance report
 
-Written by `npm run sim` on 2026-11-27 16:40 UTC. Do not edit by hand. Numbers live in `src/fight/data.js`.
+Written by `npm run sim` on 2026-11-27 16:47 UTC. Do not edit by hand. Numbers live in `src/fight/data.js`.
 
 ## Headline
 
@@ -24,9 +24,9 @@ Written by `npm run sim` on 2026-11-27 16:40 UTC. Do not edit by hand. Numbers l
 | all-perfect bot | 0.0 | 100% | 100% | 100% | 28.1 s | 22.9 | 16.5 min | 78.4 (100%) |
 | skilled bot | 0.2 | 79% | 100% | 100% | 33.7 s | 26.2 | 19.6 min | 64.7 (82%) |
 | auto (every press good) | 2.8 | 0% | 26% | 100% | 41.1 s | 33.1 | 36.8 min | 54.9 (70%) |
-| sloppy bot | 26.0 | 0% | 0% | 0% | 63.2 s | 38.8 | 196.6 min | 29.5 (38%) |
+| sloppy bot | 26.0 | 0% | 0% | 0% | 63.6 s | 38.8 | 197.6 min | 29.5 (38%) |
 
-Gauntlet time includes replays after wipes and 5 s between fights. A bot that wipes 26 times gives up (counted as not finished).
+Gauntlet time includes replays after wipes and 5 s between fights. A bot that wipes 26 times gives up (counted as not finished), so a wipe count at that cap means "never finishes", not an exact number. Damage per attack is before overkill is cut off (the attack's full power), averaged over the attacks each bot actually made.
 
 ## Where the wipes happen
 
@@ -49,6 +49,6 @@ Gauntlet time includes replays after wipes and 5 s between fights. A bot that wi
 - all-perfect bot: wins 100%, 18.4 s, 17.0 presses, hero turns 5.0, skeleton turns 2.0; damage share Ren 66% / Vesper 34%.
 - skilled bot: wins 100%, 21.8 s, 17.6 presses, hero turns 6.3, skeleton turns 2.7; damage share Ren 59% / Vesper 41%.
 - auto (every press good): wins 100%, 24.6 s, 21.0 presses, hero turns 7.0, skeleton turns 3.0; damage share Ren 63% / Vesper 37%.
-- sloppy bot: wins 100%, 43.0 s, 27.9 presses, hero turns 13.9, skeleton turns 6.9; damage share Ren 52% / Vesper 48%.
+- sloppy bot: wins 100%, 43.3 s, 27.9 presses, hero turns 13.9, skeleton turns 6.9; damage share Ren 52% / Vesper 48%.
 
 Same seed, same fight: yes (seed 7 run twice gives identical events).

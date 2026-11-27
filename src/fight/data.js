@@ -78,6 +78,7 @@ export const GAME = {
     afterAttackMs: 450, // after the last press (or the miss) before the next turn
     enemyTurnMs: 1300, // a skeleton's whole turn (brief: 2 s or less)
     stunTurnMs: 600, // a stunned skeleton's skipped turn
+    timeoutGraceMs: 30, // a missed (late) press is called this long after the good window closes
     fightOutroMs: 1500, // last skeleton falls -> result
     betweenFightsMs: 5000, // gauntlet only: heal, fun tap, next fight (estimate for the sim)
   },

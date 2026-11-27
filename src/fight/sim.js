@@ -114,7 +114,8 @@ export function takeTurn(data, b, presses = []) {
       const ms = presses[k] ?? null;
       const g = grade(data, ms);
       b.presses++;
-      lastMs = times[k] + (g === 'miss' ? data.grades.goodMs : 0);
+      // An early miss ends the attack at the press; no press ends it when the timeout calls it.
+      lastMs = times[k] + (g !== 'miss' ? 0 : ms === null ? data.grades.goodMs + t.timeoutGraceMs : ms);
       if (g === 'miss') {
         out.push({ type: 'press', who: actor.id, attack: id, k, ms, grade: g, target: target.id, damage: 0, hpLeft: target.hpNow });
         break;

@@ -70,7 +70,7 @@ line('| bot | wipes per gauntlet | no wipe | 0-1 wipes | finished | fight | pres
 line('|---|---|---|---|---|---|---|---|---|');
 for (const [b, s] of Object.entries(S)) line(`| ${D.bots[b].label} | ${f1(s.wipes)} | ${s.noWipe}% | ${s.lowWipe}% | ${s.finished}% | ${f1(s.fightS)} s | ${f1(s.presses)} | ${f1(s.minutes)} min | ${f1(s.dmg)} (${Math.round((100 * s.dmg) / S.perfect.dmg)}%) |`);
 line();
-line(`Gauntlet time includes replays after wipes and ${D.timing.betweenFightsMs / 1000} s between fights. A bot that wipes ${D.rules.maxWipes + 1} times gives up (counted as not finished).`);
+line(`Gauntlet time includes replays after wipes and ${D.timing.betweenFightsMs / 1000} s between fights. A bot that wipes ${D.rules.maxWipes + 1} times gives up (counted as not finished), so a wipe count at that cap means "never finishes", not an exact number. Damage per attack is before overkill is cut off (the attack's full power), averaged over the attacks each bot actually made.`);
 
 // Where the wipes happen (skilled and auto).
 line();
