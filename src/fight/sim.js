@@ -138,11 +138,11 @@ export function takeTurn(data, b, presses = []) {
       out.push(ev);
       if (target.hpNow === 0) out.push({ type: 'down', who: target.id });
     }
-    b.timeMs += t.cutInMs + lastMs + t.afterAttackMs;
+    b.timeMs += t.windupMs + t.cutInMs + lastMs + t.finisherMs + t.returnMs + t.turnGapMs;
   } else if (actor.stunned) {
     actor.stunned = false;
     out.push({ type: 'stunned', who: actor.id });
-    b.timeMs += t.stunTurnMs;
+    b.timeMs += t.stunTurnMs + t.turnGapMs;
   } else {
     const heroes = alive(b, 'hero');
     const target = heroes[Math.floor(rand(b) * heroes.length)];
@@ -151,7 +151,7 @@ export function takeTurn(data, b, presses = []) {
     target.hpNow = Math.max(0, target.hpNow - damage);
     out.push({ type: 'enemy', who: actor.id, target: target.id, damage, hpLeft: target.hpNow });
     if (target.hpNow === 0) out.push({ type: 'down', who: target.id });
-    b.timeMs += t.enemyTurnMs;
+    b.timeMs += t.enemyTurnMs + t.turnGapMs;
   }
   finish(data, b, out);
   b.events.push(...out);

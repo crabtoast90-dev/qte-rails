@@ -3,7 +3,7 @@ import { createStage, frameCamera } from './view/stage.js';
 import { createFigures } from './view/units.js';
 import { createClock, STEP } from './clock.js';
 import { createDebugOverlay } from './debug.js';
-import { applyTune } from './tune.js';
+import { applyTune, applyPace } from './tune.js';
 import { GAME as GAME_DATA } from './fight/data.js';
 import { createFightView } from './view/fight-view.js';
 import { createPresses } from './view/presses.js';
@@ -15,7 +15,7 @@ const params = new URLSearchParams(location.search);
 const TEST = params.has('test'); // ?test: the clock only moves when the check calls advance()
 const seed = Number(params.get('seed') ?? 1); // ?seed=N picks the fight's dice
 const fightNo = Number(params.get('fight') ?? 1); // ?fight=N plays gauntlet fight N's line-up
-const GAME = applyTune(GAME_DATA, params.get('tune')); // ?tune=heroes.ren.power:40 tries numbers by name
+const GAME = applyPace(applyTune(GAME_DATA, params.get('tune')), params.get('pace') ?? GAME_DATA.pace); // ?pace=brisk|steady|calm // ?tune=heroes.ren.power:40 tries numbers by name
 const MODES = ['fight'];
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -147,6 +147,8 @@ const debug = params.has('debug') ? createDebugOverlay($('fps'), renderer) : nul
 function render() {
   if (stage) {
     frameCamera(camera, stage, innerWidth / innerHeight, feel.shakeOffset());
+    const kick = feel.fovPunch();
+    if (kick) { camera.fov -= kick; camera.updateProjectionMatrix(); }
     view?.update();
     renderer.render(scene, camera);
   } else renderer.clear();

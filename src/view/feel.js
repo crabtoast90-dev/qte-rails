@@ -8,9 +8,11 @@ export function createFeel({ data, now, flashEl }) {
   let ctx = null;
   let master = null;
   let stopUntil = -Infinity;
+  let slowUntil = -Infinity;
+  let punch = { from: -Infinity, deg: 0 };
   let flash = { from: -Infinity, amount: 0 };
   let shake = { from: -Infinity, amount: 0 };
-  const counts = { sounds: 0, vibrations: 0, hitStops: 0, flashes: 0 };
+  const counts = { sounds: 0, vibrations: 0, hitStops: 0, flashes: 0, slowMos: 0 };
 
   // Browsers keep audio muted until a tap or key; call this from every input.
   function unlock() {
@@ -92,6 +94,10 @@ export function createFeel({ data, now, flashEl }) {
     crit: (t) => { tone('sawtooth', 220, 110, t, 0.18, 0.005, 0.35); tone('sine', 2200, 2100, t + 0.03, 0.2, 0.003, 0.4); },
     stun: (t) => { tone('triangle', 1200, 900, t, 0.15, 0.005, 0.12); tone('triangle', 1500, 1100, t + 0.09, 0.12, 0.005, 0.12); },
     enemyHit: (t) => { tone('sine', 90, 45, t, 0.6, 0.005, 0.18); hiss('lowpass', 900, 0.7, t, 0.25, 0.003, 0.1); },
+    // A perfect last press: a deep boom under the usual shing.
+    finisher: (t) => { tone('sine', 70, 32, t, 1, 0.004, 0.45); hiss('lowpass', 1800, 0.6, t, 0.45, 0.003, 0.3); tone('sine', 2640, 2500, t + 0.02, 0.14, 0.003, 0.5); },
+    // A flawless attack: a rising chime chord as the world slows.
+    flawless: (t) => { for (const [i, f0] of [1318, 1760, 2217, 2637].entries()) tone('sine', f0, f0, t + i * 0.05, 0.12, 0.01, 0.9); },
     down: (t) => { tone('sine', 220, 55, t, 0.3, 0.01, 0.5); hiss('lowpass', 600, 0.5, t, 0.2, 0.01, 0.4); },
   };
   function sound(name) {
@@ -112,15 +118,29 @@ export function createFeel({ data, now, flashEl }) {
     if (stop) { stopUntil = now() + stop; counts.hitStops++; }
     if (f.flash[g]) { flash = { from: now(), amount: f.flash[g] }; counts.flashes++; }
     if (f.shake[g]) shake = { from: now(), amount: f.shake[g] };
+    if (f.fovPunch[g]) punch = { from: now(), deg: f.fovPunch[g] };
     vibrate(f.vibrateMs[g]);
+  }
+  // A perfect last press: on top of hit(): longer freeze, harder shake and camera kick, a boom.
+  function finisher() {
+    sound('finisher');
+    stopUntil = now() + f.hitStopMs.finisher;
+    shake = { from: now(), amount: f.shake.perfect * 1.8 };
+    punch = { from: now(), deg: f.fovPunch.finisher };
+    flash = { from: now(), amount: Math.min(0.6, f.flash.perfect * 1.5) };
+    vibrate([f.vibrateMs.perfect, 40, f.vibrateMs.perfect * 2]);
   }
 
   return {
     unlock,
     hit,
+    finisher,
+    slowMo() { slowUntil = now() + f.slowMo.ms; counts.slowMos++; },
+    // Degrees to narrow the camera by right now (a quick kick in on a perfect).
+    fovPunch() { const t = (now() - punch.from) / f.fovPunchMs; return t >= 0 && t < 1 ? punch.deg * (1 - t) * (1 - t) : 0; },
     sound,
     // 0 while a hit-stop holds (figures freeze), else 1.
-    timeScale: () => (now() < stopUntil ? 0 : 1),
+    timeScale: () => (now() < stopUntil ? 0 : now() < slowUntil ? f.slowMo.scale : 1),
     frozen: () => now() < stopUntil,
     shakeOffset() {
       const t = now() - shake.from;

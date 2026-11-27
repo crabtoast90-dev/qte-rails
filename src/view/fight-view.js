@@ -108,10 +108,18 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
     } else if (!on && stuns[id]) { scene.remove(stuns[id]); delete stuns[id]; }
   }
 
+  // A white shockwave ring bursting out of the press ring on a perfect (bigger on the last press).
+  function shock(id, big) {
+    const el = document.createElement('div');
+    el.className = `shock${big ? ' big' : ''}`;
+    $('floats').appendChild(el);
+    floats.push({ el, pos: chest(id), dx: 0, dy: 0, born: now(), life: big ? 420 : 300, shock: true });
+  }
+
   // ---- floating words and numbers (HTML, pinned to a point in the world) ----
   // dx, dy: pixel offset from the point, so words around one target never stack.
   function pop(text, kind, pos, dx = 0, dy = 0) {
-    if (kind.startsWith('verdict')) { // a new verdict replaces the last one, so fast presses never stack words
+    if (kind.startsWith('verdict') || kind.startsWith('finish')) { // a new verdict (or the finisher) replaces the last one, so words never stack
       for (let i = floats.length - 1; i >= 0; i--) if (floats[i].el.className.includes('verdict')) { floats[i].el.remove(); floats.splice(i, 1); }
     }
     const el = document.createElement('div');
@@ -130,33 +138,52 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
     else foeTurn(next);
   }
 
+  // The target marker: a hero-coloured ring on the ground under the skeleton being attacked.
+  let marker = null;
+  function mark(id, color) {
+    unmark();
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+    marker = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 40), mat);
+    marker.rotation.x = -Math.PI / 2;
+    marker.userData.id = id;
+    scene.add(marker);
+  }
+  function unmark() { if (marker) { scene.remove(marker); marker.geometry.dispose(); marker.material.dispose(); marker = null; } }
+  // Ren stands just off the target's shoulder; Vesper takes a step forward from home.
+  const strikeSpot = (id) => { const p = fig(id).group.position; return new THREE.Vector3(p.x - 1.05, 0, p.z - 0.3); };
+  const aimSpot = () => home('vesper').clone().add(new THREE.Vector3(0.2, 0, -0.35));
+
   function heroTurn(next) {
     const hero = data.heroes[next.who];
     const atk = data.attacks[next.attack];
-    phase = 'cutin';
-    current = { who: next.who, attack: next.attack, soFar: [], target: next.target };
-    $('cutin').style.setProperty('--c', hero.color);
-    $('cutin-who').textContent = `${hero.name} · ${hero.title}`;
-    $('cutin-name').textContent = atk.name;
-    $('cutin-beats').innerHTML = atk.hits.map(() => '<i></i>').join('');
-    $('cutin').hidden = false;
-    $('cutin').classList.remove('go');
-    void $('cutin').offsetWidth; // restart the slide-in
-    $('cutin').classList.add('go');
-    document.body.classList.add('cutin');
-    feel.sound('cutIn');
-    if (next.who === 'ren') {
-      const p = fig(next.target).group.position.clone();
-      moveTo('ren', new THREE.Vector3(p.x - 1.05, 0, p.z - 0.3), F.dashMs);
-      fig('ren').play('dash');
-    }
-    if (next.attack === 'pinBolt') fig('vesper').play('aim');
-    later(T.cutInMs, () => {
-      $('cutin').hidden = true;
-      document.body.classList.remove('cutin');
-      phase = 'attack';
-      hint(touch ? 'Tap anywhere as the ring closes' : 'Press Space as the ring closes');
-      presses.start(next.attack, { color: hero.color, targetOf: () => current.target, onPress, onDone });
+    current = { who: next.who, attack: next.attack, soFar: [], target: next.target, n: atk.hits.length };
+    // 1. Wind-up: the hero steps in, the target is marked.
+    phase = 'windup';
+    mark(next.target, hero.color);
+    if (next.who === 'ren') { fig('ren').play('run'); moveTo('ren', strikeSpot(next.target), T.windupMs * 0.85); }
+    else { fig('vesper').play('walk'); moveTo('vesper', aimSpot(), T.windupMs * 0.85); }
+    later(T.windupMs * 0.85, () => fig(next.who).play(next.who === 'vesper' ? 'aim' : 'idle'));
+    // 2. The cut-in names the attack.
+    later(T.windupMs, () => {
+      phase = 'cutin';
+      $('cutin').style.setProperty('--c', hero.color);
+      $('cutin-who').textContent = `${hero.name} · ${hero.title}`;
+      $('cutin-name').textContent = atk.name;
+      $('cutin-beats').innerHTML = atk.hits.map(() => '<i></i>').join('');
+      $('cutin').hidden = false;
+      $('cutin').classList.remove('go');
+      void $('cutin').offsetWidth; // restart the slide-in
+      $('cutin').classList.add('go');
+      document.body.classList.add('cutin');
+      feel.sound('cutIn');
+      // 3. The presses.
+      later(T.cutInMs, () => {
+        $('cutin').hidden = true;
+        document.body.classList.remove('cutin');
+        phase = 'attack';
+        hint(touch ? 'Tap anywhere as the ring closes' : 'Press Space as the ring closes');
+        presses.start(next.attack, { color: hero.color, targetOf: () => current.target, onPress, onDone });
+      });
     });
   }
 
@@ -175,6 +202,8 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
       return;
     }
     const perfect = g === 'perfect';
+    const last = k === c.n - 1 || !frontFoe(copy);
+    if (perfect) { shock(ev.target, last); if (last) feel.finisher(); }
     pop(perfect ? 'PERFECT' : 'GOOD', `verdict ${g}`, chest(ev.target), 0, -R * 1.25);
     // The hero's strike.
     if (c.who === 'ren') {
@@ -209,7 +238,8 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
     if (!nextTarget) return presses.finish();
     if (nextTarget.id !== c.target) {
       c.target = nextTarget.id;
-      if (c.who === 'ren') { const p = fig(c.target).group.position; moveTo('ren', new THREE.Vector3(p.x - 1.05, 0, p.z - 0.3), F.dashMs); }
+      if (marker) mark(c.target, data.heroes[c.who].color);
+      if (c.who === 'ren') moveTo('ren', strikeSpot(c.target), F.dashMs);
     }
   }
 
@@ -217,12 +247,37 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
     const c = current;
     hint('');
     inputs.push(list);
-    takeTurn(data, b, list);
+    const ev = takeTurn(data, b, list);
     for (const u of b.units) shown[u.id] = u.hpNow; // the real battle agrees with the preview
     drawHp();
-    phase = 'after';
-    later(T.afterAttackMs * 0.4, () => { if (c.who === 'ren') { moveTo('ren', home('ren'), F.dashMs * 1.5); fig('ren').play('dash'); } });
-    later(T.afterAttackMs, () => { current = null; turn(); });
+    // 4. Finisher: the follow-through and the attack's total; a flawless attack slows the world.
+    phase = 'finisher';
+    const hits = ev.filter((e) => e.type === 'press');
+    const landed = hits.filter((e) => e.grade !== 'miss');
+    const total = landed.reduce((t, e) => t + e.damage, 0);
+    const flawless = landed.length === c.n && landed.every((e) => e.grade === 'perfect');
+    const at = chest(hits.at(-1)?.target ?? c.target);
+    if (flawless) {
+      feel.slowMo();
+      feel.sound('flawless');
+      pop('FLAWLESS', 'finish flawless', at, 0, -R * 2.1);
+    } else if (landed.length) pop(`${landed.length}/${c.n}`, 'finish', at, 0, -R * 2.1);
+    if (total) pop(`${total}`, flawless ? 'total big' : 'total', at, 0, -R * 2.9);
+    if (c.who === 'ren' && landed.length) fig('ren').play(flawless ? 'spin' : 'slash2');
+    later(T.finisherMs * 0.6, unmark);
+    // 5. Return: the hero steps back home.
+    later(T.finisherMs, () => {
+      phase = 'return';
+      const f = fig(c.who);
+      if (f.animation === 'death') return;
+      if (c.who === 'ren') { f.group.rotation.y = -Math.PI / 2; f.play('run'); }
+      else f.play('back');
+      moveTo(c.who, home(c.who), T.returnMs * 0.9);
+      later(T.returnMs * 0.9, () => { f.group.rotation.y = Math.PI / 2; f.play('idle'); });
+    });
+    // 6. A quiet gap, then the next turn.
+    later(T.finisherMs + T.returnMs, () => { phase = 'gap'; current = null; });
+    later(T.finisherMs + T.returnMs + T.turnGapMs, turn);
   }
 
   function foeTurn(next) {
@@ -231,7 +286,7 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
       phase = 'stunned';
       stunStars(next.who, false);
       pop('Stunned', 'extra', chest(next.who), 0, -R);
-      later(T.stunTurnMs, turn);
+      later(T.stunTurnMs + T.turnGapMs, turn);
       return;
     }
     const e = ev.find((x) => x.type === 'enemy');
@@ -250,7 +305,8 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
       if (e.hpLeft === 0) { feel.sound('down'); pop('Down!', 'extra', chest(e.target), 0, -R * 1.3); }
     });
     later(T.enemyTurnMs * 0.65, () => moveTo(next.who, me.home, T.enemyTurnMs * 0.3));
-    later(T.enemyTurnMs, turn);
+    later(T.enemyTurnMs, () => { phase = 'gap'; });
+    later(T.enemyTurnMs + T.turnGapMs, turn);
   }
 
   function end() {
@@ -289,13 +345,21 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
         const u = (t - e.born) / e.ms;
         if (u >= 1) { scene.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh.material.dispose(); fx.splice(i, 1); } else e.tick(u);
       }
+      if (marker) { const p = fig(marker.userData.id).group.position; marker.position.set(p.x, 0.02, p.z); marker.scale.setScalar(1 + Math.sin(t * 0.012) * 0.08); }
       for (const [id, g] of Object.entries(stuns)) { g.position.copy(chest(id, 1.12)); g.rotation.y = t * 0.004; }
       for (let i = floats.length - 1; i >= 0; i--) {
         const f = floats[i];
         const u = (t - f.born) / f.life;
         if (u >= 1) { f.el.remove(); floats.splice(i, 1); continue; }
         const p = anchor(f.pos);
-        f.el.style.transform = `translate(${p.x + f.dx}px, ${p.y + f.dy - u * 30}px) translate(-50%, -50%) scale(${u < 0.12 ? 1.5 - u * 4 : 1})`;
+        if (f.shock) { // grows from the ring's size and fades
+          const size = F.ringTargetPx * (1 + u * (f.el.classList.contains('big') ? 3 : 1.8));
+          Object.assign(f.el.style, { width: `${size}px`, height: `${size}px`, opacity: String(1 - u), transform: `translate(${p.x - size / 2}px, ${p.y - size / 2}px)` });
+          continue;
+        }
+        const half = f.el.offsetWidth / 2 + 6; // keep the whole word on screen
+        const x = Math.min(innerWidth - half, Math.max(half, p.x + f.dx));
+        f.el.style.transform = `translate(${x}px, ${p.y + f.dy - u * 30}px) translate(-50%, -50%) scale(${u < 0.12 ? 1.5 - u * 4 : 1})`;
         f.el.style.opacity = String(u > 0.7 ? (1 - u) / 0.3 : 1);
       }
       foeIds.forEach((id, i) => {
@@ -321,6 +385,7 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
     }),
     dispose() {
       presses.clear();
+      unmark();
       for (const e of fx) scene.remove(e.mesh);
       for (const g of Object.values(stuns)) scene.remove(g);
       for (const f of floats) f.el.remove();

@@ -14,12 +14,12 @@ export const FIGURES = {
   // Ren, Gale Blade: hooded rogue with a one-handed sword.
   ren: {
     file: 'Rogue_Hooded.glb', hold: { r: 'sword_1handed' },
-    clips: { idle: ['melee', 'Melee_2H_Idle'], slash1: ['melee', 'Melee_1H_Attack_Slice_Diagonal'], slash2: ['melee', 'Melee_1H_Attack_Slice_Horizontal'], stab: ['melee', 'Melee_1H_Attack_Stab'], rise: ['melee', 'Melee_1H_Attack_Jump_Chop'], dash: ['moves', 'Dodge_Forward'], spin: ['melee', 'Melee_2H_Attack_Spin'] },
+    clips: { idle: ['melee', 'Melee_2H_Idle'], slash1: ['melee', 'Melee_1H_Attack_Slice_Diagonal'], slash2: ['melee', 'Melee_1H_Attack_Slice_Horizontal'], stab: ['melee', 'Melee_1H_Attack_Stab'], rise: ['melee', 'Melee_1H_Attack_Jump_Chop'], dash: ['moves', 'Dodge_Forward'], spin: ['melee', 'Melee_2H_Attack_Spin'], run: ['basic', 'Running_A'], back: ['moves', 'Walking_Backwards'] },
   },
   // Vesper, Night Hunter: ranger with a one-handed crossbow.
   vesper: {
     file: 'Ranger.glb', hold: { r: 'crossbow_1handed' },
-    clips: { idle: ['ranged', 'Ranged_1H_Aiming'], shoot: ['ranged', 'Ranged_1H_Shoot'], aim: ['ranged', 'Ranged_1H_Aiming'], roll: ['moves', 'Dodge_Left'], reload: ['ranged', 'Ranged_1H_Reload'] },
+    clips: { idle: ['ranged', 'Ranged_1H_Aiming'], shoot: ['ranged', 'Ranged_1H_Shoot'], aim: ['ranged', 'Ranged_1H_Aiming'], roll: ['moves', 'Dodge_Left'], reload: ['ranged', 'Ranged_1H_Reload'], walk: ['basic', 'Walking_A'], back: ['moves', 'Walking_Backwards'] },
   },
   minion: { file: 'Skeleton_Minion.glb', hold: {}, clips: SKELETON_CLIPS },
   warrior: { file: 'Skeleton_Warrior.glb', hold: { r: 'Skeleton_Blade' }, clips: { ...SKELETON_CLIPS, attack: ['melee', 'Melee_1H_Attack_Slice_Horizontal'] } },
@@ -34,9 +34,10 @@ const RIG_FILES = {
   melee: 'Rig_Medium_CombatMelee.glb',
   ranged: 'Rig_Medium_CombatRanged.glb',
   moves: 'Rig_Medium_MovementAdvanced.glb',
+  basic: 'Rig_Medium_MovementBasic.glb',
   special: 'Rig_Medium_Special.glb',
 };
-const LOOP = new Set(['idle']); // everything else plays once; all but death fall back to idle
+const LOOP = new Set(['idle', 'run', 'walk', 'back']); // everything else plays once; all but death fall back to idle
 
 export function createFigures(scene) {
   const loader = new GLTFLoader();

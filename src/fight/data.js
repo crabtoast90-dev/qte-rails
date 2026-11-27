@@ -72,15 +72,30 @@ export const GAME = {
 
   // Pacing on screen. The sim adds these up to estimate fight and gauntlet length, and the
   // view plays them exactly, so the check can compare the two.
+  // A hero's turn: windup (step in, target marked) -> cut-in -> presses -> finisher (follow-
+  // through, damage total, slow-mo on a flawless attack) -> return (step back) -> turnGap.
+  // A skeleton's turn: enemyTurn -> turnGap. The pace presets below override these by name.
   timing: {
     fightIntroMs: 1200, // fight start: skeletons appear, "Fight!"
+    windupMs: 600, // the hero steps in and the target is marked, before the cut-in
     cutInMs: 500, // the hero's attack-name cut-in (brief: 0.4-0.6 s)
-    afterAttackMs: 450, // after the last press (or the miss) before the next turn
-    enemyTurnMs: 1300, // a skeleton's whole turn (brief: 2 s or less)
+    finisherMs: 800, // after the last press (or the miss): follow-through and the damage total
+    returnMs: 450, // the hero steps back home
+    turnGapMs: 450, // quiet between any two turns
+    enemyTurnMs: 1500, // a skeleton's whole turn (brief: 2 s or less)
     stunTurnMs: 600, // a stunned skeleton's skipped turn
     timeoutGraceMs: 30, // a missed (late) press is called this long after the good window closes
     fightOutroMs: 1500, // last skeleton falls -> result
     betweenFightsMs: 5000, // gauntlet only: heal, fun tap, next fight (estimate for the sim)
+  },
+
+  // Pace presets (Brian's playtest: "too fast, no moment to breathe"). pace picks the default;
+  // ?pace=brisk|steady|calm switches on the page; npm run sim reports all three.
+  pace: 'steady',
+  paces: {
+    brisk: { windupMs: 300, finisherMs: 550, returnMs: 300, turnGapMs: 250, enemyTurnMs: 1300 },
+    steady: { windupMs: 600, finisherMs: 800, returnMs: 450, turnGapMs: 450, enemyTurnMs: 1500 },
+    calm: { windupMs: 900, finisherMs: 1100, returnMs: 600, turnGapMs: 750, enemyTurnMs: 1700 },
   },
 
   // Bots for npm run sim: the share of presses (%) that come out perfect / good / miss.
@@ -108,7 +123,9 @@ export const GAME = {
     keys: ['Space'], // laptop press key; on a phone, tap anywhere
     ringLeadMs: 700, // a ring starts shrinking this long before its perfect moment
     ringTargetPx: 54, ringStartScale: 3.2, ringsAhead: 3, // the fixed target circle, how big a ring starts, how many show at once
-    hitStopMs: { perfect: 90, good: 35, miss: 0 }, // figures freeze this long
+    hitStopMs: { perfect: 90, good: 35, miss: 0, finisher: 170 }, // figures freeze this long; finisher = a perfect last press
+    slowMo: { ms: 650, scale: 0.3 }, // a flawless attack (every press perfect): the world slows this long
+    fovPunch: { perfect: 1.2, finisher: 3 }, fovPunchMs: 160, // the camera kicks in (degrees) on a perfect
     flash: { perfect: 0.32, good: 0.08 }, // white screen flash strength
     flashMs: 120,
     shake: { perfect: 0.09, good: 0.03 }, shakeMs: 180, // camera shake in metres

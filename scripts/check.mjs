@@ -12,9 +12,11 @@ import { build, preview } from 'vite';
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { GAME } from '../src/fight/data.js';
+import { GAME as GAME_RAW } from '../src/fight/data.js';
 import { createFight, nextTurn, takeTurn, runFight, runGauntlet, fightDigest, grade } from '../src/fight/sim.js';
-import { applyTune } from '../src/tune.js';
+import { applyTune, applyPace } from '../src/tune.js';
+
+const GAME = applyPace(GAME_RAW); // the default pace; the calm run applies its own
 
 const RUNS = 'check-output';
 const KEEP = 5;
@@ -128,6 +130,8 @@ async function playFight(page, name, { press, aim, data, want, shots }) {
     const v = s.view;
     if (v.phase === 'cutin') await snap('cutin', '2-cutin');
     if (v.phase === 'enemy') await snap('enemy', '7-skeleton-turn');
+    if (v.phase === 'windup') await snap('windup', '1b-windup');
+    if (v.phase === 'finisher' && s.view.feel.slowMos) { await advance(page, 120); await snap('flawless', '9-flawless-finisher'); }
     if (v.presses.active) {
       let a = aim ? aim[i % aim.length] : { want: 'miss', ms: null };
       // An early aim can fall before now on fast beats (the previous press was just made):
@@ -177,7 +181,7 @@ async function playFight(page, name, { press, aim, data, want, shots }) {
   else summaries.push(`[${name}] on-screen length ${(s.view.screenMs / 1000).toFixed(1)} s vs sim ${(s.view.simMs / 1000).toFixed(1)} s (${(drift * 100).toFixed(1)}% off)`);
   if (want && s.view.result !== want) failures.push(`[${name}] expected ${want}, got ${s.view.result}`);
   const fe = s.view.feel;
-  if (aim && (fe.hitStops < 1 || fe.flashes < 1 || fe.sounds < 1)) failures.push(`[${name}] feel missing: ${JSON.stringify(fe)}`);
+  if (aim && (fe.hitStops < 1 || fe.flashes < 1 || fe.sounds < 1 || fe.slowMos < 1)) failures.push(`[${name}] feel missing (hit-stop, flash, sound or a flawless slow-mo): ${JSON.stringify(fe)}`);
   summaries.push(`## ${name} result\n${await page.evaluate(() => window.__game.stateText())}`);
   return s;
 }
@@ -197,7 +201,7 @@ async function walk(page, name, { click, press, touch }) {
   await checkAlive(page, name);
   summaries.push(`## ${name} fight start\n${await page.evaluate(() => window.__game.stateText())}`);
   // The hint must name the right input.
-  await advance(page, GAME.timing.fightIntroMs + GAME.timing.cutInMs);
+  await advance(page, GAME.timing.fightIntroMs + GAME.timing.windupMs + GAME.timing.cutInMs);
   const hint = await page.textContent('#hint');
   if (!hint.includes(touch ? 'Tap' : 'Space')) failures.push(`[${name}] hint says "${hint}"`);
   await playFight(page, name, { press, aim: AIM, data: GAME, shots: true });
@@ -239,6 +243,11 @@ for (const [name, d] of Object.entries(DEVICES)) {
   await run(name, d.opts, (page) => walk(page, name, d.input(page)), d.extra ?? '');
   await run(`${name}-defeat`, d.opts, (page) => tunedLoss(page, `${name}-defeat`), `&mode=fight&tune=${LOSE_TUNE}`);
 }
+// Another pace: the same fight must still match the sim's length (Node uses the same preset).
+await run('laptop-calm', DEVICES.laptop.opts, async (page) => {
+  await advance(page, 100);
+  await playFight(page, 'laptop-calm', { press: () => page.keyboard.press('Space'), aim: AIM, data: applyPace(GAME_RAW, 'calm'), shots: false });
+}, '&mode=fight&pace=calm');
 await run('laptop-debug', DEVICES.laptop.opts, (page) => debugOverlay(page, 'laptop-debug'), '&debug');
 
 await browser.close();

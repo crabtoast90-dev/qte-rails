@@ -6,10 +6,11 @@
 import { writeFileSync } from 'node:fs';
 import { GAME } from '../src/fight/data.js';
 import { runGauntlet, runFight } from '../src/fight/sim.js';
-import { applyTune } from '../src/tune.js';
+import { applyTune, applyPace } from '../src/tune.js';
 
 const TUNE = process.argv.find((a) => a.startsWith('--tune='))?.slice(7);
-const D = applyTune(GAME, TUNE);
+const PACE = process.argv.find((a) => a.startsWith('--pace='))?.slice(7);
+const D = applyPace(applyTune(GAME, TUNE), PACE ?? GAME.pace);
 const N = D.simGauntlets;
 const out = [];
 const line = (s = '') => out.push(s);
@@ -54,7 +55,7 @@ const passed = checks.filter((c) => c.pass).length;
 
 line('# Balance report');
 line();
-line(`Written by \`npm run sim\` on ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC${TUNE ? ` with --tune=${TUNE}` : ''}. Do not edit by hand. Numbers live in \`src/fight/data.js\`.`);
+line(`Written by \`npm run sim\` on ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC${TUNE ? ` with --tune=${TUNE}` : ''}, pace **${D.pace}**. Do not edit by hand. Numbers live in \`src/fight/data.js\`.`);
 line();
 line('## Headline');
 line();
@@ -71,6 +72,27 @@ line('|---|---|---|---|---|---|---|---|---|');
 for (const [b, s] of Object.entries(S)) line(`| ${D.bots[b].label} | ${f1(s.wipes)} | ${s.noWipe}% | ${s.lowWipe}% | ${s.finished}% | ${f1(s.fightS)} s | ${f1(s.presses)} | ${f1(s.minutes)} min | ${f1(s.dmg)} (${Math.round((100 * s.dmg) / S.perfect.dmg)}%) |`);
 line();
 line(`Gauntlet time includes replays after wipes and ${D.timing.betweenFightsMs / 1000} s between fights. A bot that wipes ${D.rules.maxWipes + 1} times gives up (counted as not finished), so a wipe count at that cap means "never finishes", not an exact number. Damage per attack is before overkill is cut off (the attack's full power), averaged over the attacks each bot actually made.`);
+
+// The pace presets side by side (skilled bot), so Brian can pick by feel and by numbers.
+line();
+line('## The three paces (skilled bot)');
+line();
+line('Only the waits change: wind-up, finisher, return, the gap between turns and the skeleton turn. Presses, damage and wipes stay the same.');
+line();
+line('| pace | wind-up | finisher | return | gap between turns | skeleton turn | fight | presses per fight | presses per minute | longest press-free stretch per hero turn | gauntlet |');
+line('|---|---|---|---|---|---|---|---|---|---|---|');
+for (const name of Object.keys(GAME.paces)) {
+  const P = applyPace(applyTune(GAME, TUNE), name);
+  const rs = Array.from({ length: 100 }, (_, i) => runGauntlet(P, i + 1, 'skilled'));
+  const fs = rs.flatMap((r) => r.fights);
+  const sec = avg(fs.map((f) => f.timeMs)) / 1000;
+  const pr = avg(fs.map((f) => f.presses));
+  const t = P.timing;
+  const rest = (t.finisherMs + t.returnMs + t.turnGapMs + t.windupMs + t.cutInMs) / 1000;
+  line(`| ${name}${name === D.pace ? ' (default)' : ''} | ${t.windupMs / 1000} s | ${t.finisherMs / 1000} s | ${t.returnMs / 1000} s | ${t.turnGapMs / 1000} s | ${t.enemyTurnMs / 1000} s | ${f1(sec)} s | ${f1(pr)} | ${Math.round((pr / sec) * 60)} | ${f1(rest)} s | ${f1(avg(rs.map((r) => r.timeMs)) / 60000)} min |`);
+}
+line();
+line('For comparison, the first slice (before the pacing pass) ran about 46 presses per minute.');
 
 // Where the wipes happen (skilled and auto).
 line();
