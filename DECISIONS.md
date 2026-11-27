@@ -11,6 +11,9 @@ One dated line per decision. Lines marked *(my call)* are technical or naming ca
 - 2026-11-27: Kits modeled on Yasuo and Vayne (League of Legends); names and models on screen are original.
 - 2026-11-27: Stack and workflow from the game kit's starter (three.js pinned, Vite, Pages on push to main, `npm run check`, `npm run sim` → BALANCE.md, `npm run log-time`).
 
+## Playtest of the feel slice (Brian, 2026-11-27)
+- 2026-11-27: Fun 2.9, look 2.6. A perfect press felt "good, not great". The slice is **too fast**: "constantly in this QTE check" with no moment to breathe. Wanted: more ceremony on each attack, longer downtime between attacks, and downtime between fights to break things up and inject new context and variance. This comes before the gauntlet (PLAN A2).
+
 ## MAJOR: press timing on a phone (2026-11-27)
 
 The problem: a press is judged in milliseconds, but a phone adds delay between the finger and the code (touch handling), between the code and the screen (one or more frames), and between the code and the speaker (audio output buffer). Vibration support differs by phone. Three approaches:
