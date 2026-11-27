@@ -15,7 +15,7 @@ const params = new URLSearchParams(location.search);
 const TEST = params.has('test'); // ?test: the clock only moves when the check calls advance()
 const seed = Number(params.get('seed') ?? 1); // ?seed=N picks the fight's dice
 const fightNo = Number(params.get('fight') ?? 1); // ?fight=N plays gauntlet fight N's line-up
-const GAME = applyPace(applyTune(GAME_DATA, params.get('tune')), params.get('pace') ?? GAME_DATA.pace); // ?pace=brisk|steady|calm // ?tune=heroes.ren.power:40 tries numbers by name
+const GAME = applyTune(applyPace(GAME_DATA, params.get('pace') ?? GAME_DATA.pace), params.get('tune')); // ?pace=brisk|steady|calm // ?tune=heroes.ren.power:40 tries numbers by name
 const MODES = ['fight'];
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;

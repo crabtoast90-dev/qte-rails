@@ -20,6 +20,8 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
   const floats = []; // rising words and numbers: { el, pos, born }
   const stuns = {}; // foe id -> star mesh
   let phase = 'intro';
+  const beats = []; // [phase, ms since fight start] for every hero/skeleton turn beat (the check reads it)
+  const beat = (p) => { phase = p; beats.push([p, Math.round(now() - startedAt)]); };
   let current = null; // the hero turn in progress
   let result = null;
   const startedAt = now();
@@ -119,8 +121,9 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
   // ---- floating words and numbers (HTML, pinned to a point in the world) ----
   // dx, dy: pixel offset from the point, so words around one target never stack.
   function pop(text, kind, pos, dx = 0, dy = 0) {
-    if (kind.startsWith('verdict') || kind.startsWith('finish')) { // a new verdict (or the finisher) replaces the last one, so words never stack
-      for (let i = floats.length - 1; i >= 0; i--) if (floats[i].el.className.includes('verdict')) { floats[i].el.remove(); floats.splice(i, 1); }
+    const family = kind.split(' ')[0];
+    if (family === 'verdict' || family === 'finish') { // a new verdict replaces the last verdict (same for finisher words), so words never stack
+      for (let i = floats.length - 1; i >= 0; i--) if (floats[i].el.classList.contains(family)) { floats[i].el.remove(); floats.splice(i, 1); }
     }
     const el = document.createElement('div');
     el.className = `float ${kind}`;
@@ -158,14 +161,14 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
     const atk = data.attacks[next.attack];
     current = { who: next.who, attack: next.attack, soFar: [], target: next.target, n: atk.hits.length };
     // 1. Wind-up: the hero steps in, the target is marked.
-    phase = 'windup';
+    beat('windup');
     mark(next.target, hero.color);
     if (next.who === 'ren') { fig('ren').play('run'); moveTo('ren', strikeSpot(next.target), T.windupMs * 0.85); }
     else { fig('vesper').play('walk'); moveTo('vesper', aimSpot(), T.windupMs * 0.85); }
     later(T.windupMs * 0.85, () => fig(next.who).play(next.who === 'vesper' ? 'aim' : 'idle'));
     // 2. The cut-in names the attack.
     later(T.windupMs, () => {
-      phase = 'cutin';
+      beat('cutin');
       $('cutin').style.setProperty('--c', hero.color);
       $('cutin-who').textContent = `${hero.name} · ${hero.title}`;
       $('cutin-name').textContent = atk.name;
@@ -180,7 +183,7 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
       later(T.cutInMs, () => {
         $('cutin').hidden = true;
         document.body.classList.remove('cutin');
-        phase = 'attack';
+        beat('attack');
         hint(touch ? 'Tap anywhere as the ring closes' : 'Press Space as the ring closes');
         presses.start(next.attack, { color: hero.color, targetOf: () => current.target, onPress, onDone });
       });
@@ -251,11 +254,12 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
     for (const u of b.units) shown[u.id] = u.hpNow; // the real battle agrees with the preview
     drawHp();
     // 4. Finisher: the follow-through and the attack's total; a flawless attack slows the world.
-    phase = 'finisher';
+    beat('finisher');
     const hits = ev.filter((e) => e.type === 'press');
     const landed = hits.filter((e) => e.grade !== 'miss');
     const total = landed.reduce((t, e) => t + e.damage, 0);
-    const flawless = landed.length === c.n && landed.every((e) => e.grade === 'perfect');
+    // Flawless = every press made was perfect (the last skeleton falling can end it early).
+    const flawless = landed.length > 0 && landed.length === hits.length && landed.every((e) => e.grade === 'perfect');
     const at = chest(hits.at(-1)?.target ?? c.target);
     if (flawless) {
       feel.slowMo();
@@ -265,9 +269,10 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
     if (total) pop(`${total}`, flawless ? 'total big' : 'total', at, 0, -R * 2.9);
     if (c.who === 'ren' && landed.length) fig('ren').play(flawless ? 'spin' : 'slash2');
     later(T.finisherMs * 0.6, unmark);
+    if (b.result) { later(T.finisherMs, () => { beat('end'); turn(); }); return; } // the fight is won (or lost): straight to the result
     // 5. Return: the hero steps back home.
     later(T.finisherMs, () => {
-      phase = 'return';
+      beat('return');
       const f = fig(c.who);
       if (f.animation === 'death') return;
       if (c.who === 'ren') { f.group.rotation.y = -Math.PI / 2; f.play('run'); }
@@ -276,21 +281,21 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
       later(T.returnMs * 0.9, () => { f.group.rotation.y = Math.PI / 2; f.play('idle'); });
     });
     // 6. A quiet gap, then the next turn.
-    later(T.finisherMs + T.returnMs, () => { phase = 'gap'; current = null; });
+    later(T.finisherMs + T.returnMs, () => { beat('gap'); current = null; });
     later(T.finisherMs + T.returnMs + T.turnGapMs, turn);
   }
 
   function foeTurn(next) {
     const ev = takeTurn(data, b, []);
     if (next.stunned) {
-      phase = 'stunned';
+      beat('stunned');
       stunStars(next.who, false);
       pop('Stunned', 'extra', chest(next.who), 0, -R);
       later(T.stunTurnMs + T.turnGapMs, turn);
       return;
     }
     const e = ev.find((x) => x.type === 'enemy');
-    phase = 'enemy';
+    beat('enemy');
     const me = fig(next.who);
     const tp = fig(e.target).group.position;
     moveTo(next.who, me.home.clone().lerp(new THREE.Vector3(tp.x + 0.9, 0, tp.z), 0.75), T.enemyTurnMs * 0.25);
@@ -305,7 +310,7 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
       if (e.hpLeft === 0) { feel.sound('down'); pop('Down!', 'extra', chest(e.target), 0, -R * 1.3); }
     });
     later(T.enemyTurnMs * 0.65, () => moveTo(next.who, me.home, T.enemyTurnMs * 0.3));
-    later(T.enemyTurnMs, () => { phase = 'gap'; });
+    later(T.enemyTurnMs, () => { beat('gap'); });
     later(T.enemyTurnMs + T.turnGapMs, turn);
   }
 
@@ -376,6 +381,7 @@ export function createFightView({ data, seed, fight = 1, figures, scene, stage, 
       presses: presses.info(),
       inputs: inputs.map((x) => [...x]),
       digest: fightDigest(b.events),
+      beats: beats.map((x) => [...x]),
       events: b.events.length,
       screenMs: endedAt === null ? null : Math.round(endedAt - startedAt),
       simMs: b.timeMs,

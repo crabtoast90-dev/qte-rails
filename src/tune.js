@@ -1,6 +1,7 @@
 // ?tune=foe.atk:60,hero.hp:400 : try numbers by name without editing the data file.
 // The check uses it too (a losing fight needs a stronger foe); Node applies the same string.
-// ?pace=calm: copy a pace preset's timing over data.timing (unknown names are an error).
+// ?pace=calm: copy a pace preset's timing into data.timing (unknown names are an error).
+// Apply the pace BEFORE ?tune, so ?tune=timing.windupMs:900 still wins.
 export function applyPace(data, name = data.pace) {
   if (!data.paces?.[name]) throw new Error(`?pace: no pace "${name}"`);
   return { ...data, pace: name, timing: { ...data.timing, ...data.paces[name] } };

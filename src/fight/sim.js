@@ -138,7 +138,8 @@ export function takeTurn(data, b, presses = []) {
       out.push(ev);
       if (target.hpNow === 0) out.push({ type: 'down', who: target.id });
     }
-    b.timeMs += t.windupMs + t.cutInMs + lastMs + t.finisherMs + t.returnMs + t.turnGapMs;
+    // finish() runs below; if this attack ended the fight, the hero doesn't walk back first.
+    b.timeMs += t.windupMs + t.cutInMs + lastMs + t.finisherMs + (alive(b, 'foe').length ? t.returnMs + t.turnGapMs : 0);
   } else if (actor.stunned) {
     actor.stunned = false;
     out.push({ type: 'stunned', who: actor.id });

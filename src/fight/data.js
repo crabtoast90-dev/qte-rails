@@ -74,15 +74,11 @@ export const GAME = {
   // view plays them exactly, so the check can compare the two.
   // A hero's turn: windup (step in, target marked) -> cut-in -> presses -> finisher (follow-
   // through, damage total, slow-mo on a flawless attack) -> return (step back) -> turnGap.
-  // A skeleton's turn: enemyTurn -> turnGap. The pace presets below override these by name.
+  // A skeleton's turn: enemyTurn -> turnGap. windupMs, finisherMs, returnMs, turnGapMs and
+  // enemyTurnMs come from the pace (below); change them there, e.g. "steady finisher to 900".
   timing: {
     fightIntroMs: 1200, // fight start: skeletons appear, "Fight!"
-    windupMs: 600, // the hero steps in and the target is marked, before the cut-in
     cutInMs: 500, // the hero's attack-name cut-in (brief: 0.4-0.6 s)
-    finisherMs: 800, // after the last press (or the miss): follow-through and the damage total
-    returnMs: 450, // the hero steps back home
-    turnGapMs: 450, // quiet between any two turns
-    enemyTurnMs: 1500, // a skeleton's whole turn (brief: 2 s or less)
     stunTurnMs: 600, // a stunned skeleton's skipped turn
     timeoutGraceMs: 30, // a missed (late) press is called this long after the good window closes
     fightOutroMs: 1500, // last skeleton falls -> result
@@ -124,7 +120,7 @@ export const GAME = {
     ringLeadMs: 700, // a ring starts shrinking this long before its perfect moment
     ringTargetPx: 54, ringStartScale: 3.2, ringsAhead: 3, // the fixed target circle, how big a ring starts, how many show at once
     hitStopMs: { perfect: 90, good: 35, miss: 0, finisher: 170 }, // figures freeze this long; finisher = a perfect last press
-    slowMo: { ms: 650, scale: 0.3 }, // a flawless attack (every press perfect): the world slows this long
+    slowMo: { ms: 450, scale: 0.3 }, // (kept shorter than every pace's finisher) // a flawless attack (every press perfect): the world slows this long
     fovPunch: { perfect: 1.2, finisher: 3 }, fovPunchMs: 160, // the camera kicks in (degrees) on a perfect
     flash: { perfect: 0.32, good: 0.08 }, // white screen flash strength
     flashMs: 120,

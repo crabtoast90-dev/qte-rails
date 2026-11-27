@@ -16,7 +16,7 @@ import { GAME as GAME_RAW } from '../src/fight/data.js';
 import { createFight, nextTurn, takeTurn, runFight, runGauntlet, fightDigest, grade } from '../src/fight/sim.js';
 import { applyTune, applyPace } from '../src/tune.js';
 
-const GAME = applyPace(GAME_RAW); // the default pace; the calm run applies its own
+const GAME = applyPace(GAME_RAW, GAME_RAW.pace); // the default pace; the calm run applies its own
 
 const RUNS = 'check-output';
 const KEEP = 5;
@@ -57,6 +57,29 @@ if (JSON.stringify(g1) !== JSON.stringify(g2)) failures.push('[node] the same ga
 const gradeCases = [[0, 'perfect'], [70, 'perfect'], [-70, 'perfect'], [71, 'good'], [150, 'good'], [-150, 'good'], [151, 'miss'], [-151, 'miss'], [null, 'miss']];
 for (const [ms, want] of gradeCases) if (grade(GAME, ms) !== want) failures.push(`[node] grade(${ms}) is ${grade(GAME, ms)}, expected ${want}`);
 summaries.push(`[node] every bot's fight and a whole gauntlet repeat exactly; grade windows ±${GAME.grades.perfectMs} / ±${GAME.grades.goodMs} ms hold at their edges`);
+
+// Every turn's beats must come in order and last what the data says (within one test-clock step).
+// Hero: windup -> cutin -> attack -> finisher -> return -> gap (or finisher -> end on the last kill);
+// skeleton: enemy -> gap. Each gap lasts turnGapMs before the next turn starts.
+function checkBeats(name, beats, t, result) {
+  const want = { windup: ['cutin', t.windupMs], cutin: ['attack', t.cutInMs], finisher: [null, t.finisherMs], return: ['gap', t.returnMs], enemy: ['gap', t.enemyTurnMs], gap: [null, t.turnGapMs], stunned: [null, t.stunTurnMs + t.turnGapMs] };
+  const bad = [];
+  let turns = 0;
+  for (let i = 0; i + 1 < beats.length; i++) {
+    const [p, at] = beats[i];
+    const [q, next] = beats[i + 1];
+    if (p === 'windup') turns++;
+    if (p === 'attack') { if (q !== 'finisher') bad.push(`attack then ${q}`); continue; }
+    const w = want[p];
+    if (!w) continue;
+    if (p === 'finisher' && q !== 'return' && q !== 'end') bad.push(`finisher then ${q}`);
+    if (w[0] && q !== w[0]) bad.push(`${p} then ${q}`);
+    if (Math.abs(next - at - w[1]) > 20) bad.push(`${p} lasted ${next - at} ms, data says ${w[1]}`);
+  }
+  if (result === 'win' && !beats.some(([p]) => p === 'end')) bad.push('the last attack never went straight to the result');
+  if (bad.length) failures.push(`[${name}] beats wrong: ${bad.slice(0, 4).join('; ')}`);
+  else summaries.push(`[${name}] ${beats.length} beats over ${turns} hero turns, all in order and on time (windup ${t.windupMs}, finisher ${t.finisherMs}, return ${t.returnMs}, gap ${t.turnGapMs}, skeleton turn ${t.enemyTurnMs} ms)`);
+}
 
 // Replay a browser fight's recorded presses in Node.
 function replay(data, seed, inputs) {
@@ -131,7 +154,7 @@ async function playFight(page, name, { press, aim, data, want, shots }) {
     if (v.phase === 'cutin') await snap('cutin', '2-cutin');
     if (v.phase === 'enemy') await snap('enemy', '7-skeleton-turn');
     if (v.phase === 'windup') await snap('windup', '1b-windup');
-    if (v.phase === 'finisher' && s.view.feel.slowMos) { await advance(page, 120); await snap('flawless', '9-flawless-finisher'); }
+    if (v.phase === 'finisher' && s.view.floats.includes('FLAWLESS')) { await advance(page, 120); await snap('flawless', '9-flawless-finisher'); }
     if (v.presses.active) {
       let a = aim ? aim[i % aim.length] : { want: 'miss', ms: null };
       // An early aim can fall before now on fast beats (the previous press was just made):
@@ -152,6 +175,8 @@ async function playFight(page, name, { press, aim, data, want, shots }) {
       const got = s.view.presses.log[k];
       if (!got) { failures.push(`[${name}] press ${i + 1} (${a.want}) was not taken`); break; }
       graded.push({ want: a.want, got: got.grade });
+      const word = { perfect: 'PERFECT', good: 'GOOD', miss: 'MISS' }[got.grade];
+      if (!s.view.floats.some((f) => f.startsWith(word))) failures.push(`[${name}] press ${graded.length}: no "${word}" word on screen (${s.view.floats.join(' | ')})`);
       if (got.grade === 'perfect' && !s.frozen) failures.push(`[${name}] a perfect press did not hit-stop`);
       if (got.grade === 'perfect') await snap('perfect', '4-perfect-hit');
       if (got.grade === 'good') { await advance(page, 30); await snap('good', '5-good-hit'); }
@@ -176,6 +201,7 @@ async function playFight(page, name, { press, aim, data, want, shots }) {
   const nd = fightDigest(node.events);
   if (node.result !== s.view.result || nd !== s.view.digest) failures.push(`[${name}] fight differs from Node (browser ${s.view.result} ${s.view.digest}, Node ${node.result} ${nd})`);
   else summaries.push(`[${name}] fight played to the end with ${graded.length} presses (real input: ${aim ? "yes" : "none, all late"}) (${graded.filter((g) => g.got === 'perfect').length} perfect, ${graded.filter((g) => g.got === 'good').length} good, ${graded.filter((g) => g.got === "miss").length} miss, all graded as aimed${extra ? `, ${extra} early aims moved to the next press` : ""}; press correction ${latency} ms): ${s.view.result}, matches Node (${nd})`);
+  checkBeats(name, s.view.beats, data.timing, s.view.result);
   const drift = Math.abs(s.view.screenMs - s.view.simMs) / s.view.simMs;
   if (drift > DURATION_TOLERANCE) failures.push(`[${name}] on-screen fight took ${s.view.screenMs} ms, the sim says ${s.view.simMs} ms (${Math.round(drift * 100)}% off)`);
   else summaries.push(`[${name}] on-screen length ${(s.view.screenMs / 1000).toFixed(1)} s vs sim ${(s.view.simMs / 1000).toFixed(1)} s (${(drift * 100).toFixed(1)}% off)`);

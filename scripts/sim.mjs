@@ -10,7 +10,7 @@ import { applyTune, applyPace } from '../src/tune.js';
 
 const TUNE = process.argv.find((a) => a.startsWith('--tune='))?.slice(7);
 const PACE = process.argv.find((a) => a.startsWith('--pace='))?.slice(7);
-const D = applyPace(applyTune(GAME, TUNE), PACE ?? GAME.pace);
+const D = applyTune(applyPace(GAME, PACE ?? GAME.pace), TUNE);
 const N = D.simGauntlets;
 const out = [];
 const line = (s = '') => out.push(s);
@@ -79,11 +79,11 @@ line('## The three paces (skilled bot)');
 line();
 line('Only the waits change: wind-up, finisher, return, the gap between turns and the skeleton turn. Presses, damage and wipes stay the same.');
 line();
-line('| pace | wind-up | finisher | return | gap between turns | skeleton turn | fight | presses per fight | presses per minute | longest press-free stretch per hero turn | gauntlet |');
+line('| pace | wind-up | finisher | return | gap between turns | skeleton turn | fight | presses per fight | presses per minute | calm between one hero attack and the next (at least) | gauntlet |');
 line('|---|---|---|---|---|---|---|---|---|---|---|');
 for (const name of Object.keys(GAME.paces)) {
-  const P = applyPace(applyTune(GAME, TUNE), name);
-  const rs = Array.from({ length: 100 }, (_, i) => runGauntlet(P, i + 1, 'skilled'));
+  const P = applyTune(applyPace(GAME, name), TUNE);
+  const rs = Array.from({ length: N }, (_, i) => runGauntlet(P, i + 1, 'skilled'));
   const fs = rs.flatMap((r) => r.fights);
   const sec = avg(fs.map((f) => f.timeMs)) / 1000;
   const pr = avg(fs.map((f) => f.presses));
@@ -92,7 +92,7 @@ for (const name of Object.keys(GAME.paces)) {
   line(`| ${name}${name === D.pace ? ' (default)' : ''} | ${t.windupMs / 1000} s | ${t.finisherMs / 1000} s | ${t.returnMs / 1000} s | ${t.turnGapMs / 1000} s | ${t.enemyTurnMs / 1000} s | ${f1(sec)} s | ${f1(pr)} | ${Math.round((pr / sec) * 60)} | ${f1(rest)} s | ${f1(avg(rs.map((r) => r.timeMs)) / 60000)} min |`);
 }
 line();
-line('For comparison, the first slice (before the pacing pass) ran about 46 presses per minute.');
+line('For comparison, the sim measured about 46 presses per minute for the first slice, before the pacing pass.');
 
 // Where the wipes happen (skilled and auto).
 line();
